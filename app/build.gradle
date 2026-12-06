@@ -29,7 +29,7 @@ android {
         release {
             minifyEnabled false
             // Firma propia si hay secretos; si no, firma de depuración (instalable igualmente)
-            signingConfig (ks != null && file(ks).exists()) ? signingConfigs.release : signingConfigs.debug
+            signingConfig = (ks != null && file(ks).exists()) ? signingConfigs.release : signingConfigs.debug
         }
     }
 
