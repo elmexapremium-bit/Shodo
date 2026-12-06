@@ -1,0 +1,42 @@
+plugins { id 'com.android.application' }
+
+def ks = System.getenv("FUDE_KEYSTORE")
+
+android {
+    namespace 'com.fude.app'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.fude.app'
+        minSdk 26
+        targetSdk 35
+        versionCode 1
+        versionName '1.0.0'
+    }
+
+    signingConfigs {
+        release {
+            if (ks != null && file(ks).exists()) {
+                storeFile file(ks)
+                storePassword System.getenv("FUDE_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("FUDE_KEY_ALIAS")
+                keyPassword System.getenv("FUDE_KEY_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            // Firma propia si hay secretos; si no, firma de depuración (instalable igualmente)
+            signingConfig (ks != null && file(ks).exists()) ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    androidResources { noCompress += ['js', 'css', 'html'] }
+}
