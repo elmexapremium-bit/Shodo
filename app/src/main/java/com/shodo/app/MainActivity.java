@@ -1,4 +1,4 @@
-package com.fude.app;
+package com.shodo.app;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
@@ -81,7 +81,7 @@ public class MainActivity extends Activity {
         public void speak(String text) {
             runOnUiThread(() -> {
                 if (ttsReady) {
-                    tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "fude");
+                    tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "shodo");
                 } else if (!ttsWarned) {
                     ttsWarned = true;
                     Toast.makeText(MainActivity.this,

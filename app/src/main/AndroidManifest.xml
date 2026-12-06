@@ -13,9 +13,9 @@
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
-        android:label="Fude"
+        android:label="Shodō"
         android:supportsRtl="true"
-        android:theme="@style/Theme.Fude">
+        android:theme="@style/Theme.Shodo">
         <activity
             android:name=".MainActivity"
             android:exported="true"

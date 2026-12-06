@@ -1,4 +1,4 @@
-# Fude 筆
+# Shodō 書道
 
 Práctica de escritura japonesa a mano: hiragana, katakana, kanji N5/N4 y vocabulario,
 con animación del orden de trazos y corrección trazo a trazo. Sin anuncios, sin cuentas, sin internet.

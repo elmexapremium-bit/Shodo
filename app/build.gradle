@@ -3,11 +3,11 @@ plugins { id 'com.android.application' }
 def ks = System.getenv("FUDE_KEYSTORE")
 
 android {
-    namespace 'com.fude.app'
+    namespace 'com.shodo.app'
     compileSdk 35
 
     defaultConfig {
-        applicationId 'com.fude.app'
+        applicationId 'com.shodo.app'
         minSdk 26
         targetSdk 35
         versionCode 1

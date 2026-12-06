@@ -5,7 +5,7 @@ const app = document.getElementById('app');
 const DAY = 864e5;
 
 /* ---------- estado ---------- */
-const KEY = 'fude.v1';
+const KEY = 'shodo.v1';
 const DEFAULTS = { theme: 'auto', speed: 1, nums: true, strict: 'normal', goal: 20, sound: true };
 let S;
 try { S = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { S = {}; }
@@ -330,7 +330,7 @@ views.home = () => {
   const due = dueIn(ALL_KEYS()), st = streak(), C = 2 * Math.PI * 40;
   const anyLearned = ALL_KEYS().some(learned);
   render(`
-  <header class="top"><div class="seal">${glyph('筆')}</div><div class="grow"><h1>Fude</h1><p>Escritura japonesa a mano</p></div>
+  <header class="top"><div class="seal">${glyph('書')}</div><div class="grow"><h1>Shodō</h1><p>Escritura japonesa a mano</p></div>
     <button class="icon-btn" data-go="#/settings" aria-label="Ajustes">${icon('gear')}</button></header>
   <section class="today">
     <div class="ring"><svg viewBox="0 0 92 92"><circle class="bg" cx="46" cy="46" r="40"/><circle class="fg" cx="46" cy="46" r="40" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - pct)}"/></svg>
@@ -592,7 +592,7 @@ views.settings = () => {
       <div class="row"><label>Pronunciación<small>Voz japonesa del sistema</small></label>${sw('sound')}</div>
     </div>
     <div class="set"><button class="danger" data-act="wipe">Borrar todo el progreso</button></div>
-    <p class="credits">Fude · sin anuncios, sin cuentas, sin internet.<br>Trazos de AnimCJK © FM-SH, licencia LGPL-3.0.<br>Contenido y diseño propios.</p>`);
+    <p class="credits">Shodō · sin anuncios, sin cuentas, sin internet.<br>Trazos de AnimCJK © FM-SH, licencia LGPL-3.0.<br>Contenido y diseño propios.</p>`);
   app.querySelectorAll('[data-set]').forEach(b => b.onclick = () => {
     const k = b.dataset.set, v = b.dataset.v; st[k] = isNaN(+v) ? v : +v; save();
     if (k === 'theme') applyTheme(); location.replace('#/settings'); route();

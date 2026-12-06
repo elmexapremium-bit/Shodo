@@ -2,7 +2,7 @@
 <resources>
     <color name="paper">#F3EEE4</color>
     <color name="shu">#C23B22</color>
-    <style name="Theme.Fude" parent="android:Theme.Material.Light.NoActionBar">
+    <style name="Theme.Shodo" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/paper</item>
         <item name="android:statusBarColor">@color/paper</item>
         <item name="android:navigationBarColor">@color/paper</item>
