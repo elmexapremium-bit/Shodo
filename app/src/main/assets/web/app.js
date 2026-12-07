@@ -137,17 +137,46 @@ const medianD = m => { const p = pairs(m); return 'M' + p.map(q => q.join(' ')).
 const avgDist = (A, B) => A.reduce((s, a, i) => s + dist(a, B[i]), 0) / A.length;
 const pathLen = p => p.reduce((s, q, i) => i ? s + dist(p[i - 1], q) : 0, 0);
 
-function judge(user, median) {
-  const T = { relajado: 205, normal: 155, estricto: 115 }[S.settings.strict] || 155;
-  const M = pairs(median), N = 32;
-  const U = resample(user, N), Mr = resample(M, N), R = Mr.slice().reverse();
-  const f = avgDist(U, Mr), r = avgDist(U, R);
+function closestDist(p, poly) {
+  let best = Infinity;
+  for (let i = 1; i < poly.length; i++) {
+    const a = poly[i - 1], b = poly[i], dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy;
+    const t = L2 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L2)) : 0;
+    best = Math.min(best, Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy));
+  }
+  return poly.length === 1 ? dist(p, poly[0]) : best;
+}
+function normShape(P) {
+  const cx = P.reduce((s, p) => s + p[0], 0) / P.length, cy = P.reduce((s, p) => s + p[1], 0) / P.length;
+  const r = Math.sqrt(P.reduce((s, p) => s + (p[0] - cx) ** 2 + (p[1] - cy) ** 2, 0) / P.length) || 1;
+  return P.map(p => [(p[0] - cx) / r, (p[1] - cy) / r]);
+}
+function judge(user, median, others = []) {
+  const lev = { relajado: 1.3, normal: 1, estricto: .75 }[S.settings.strict] || 1;
+  const T = 250 * lev, N = 32;
+  const M = pairs(median), Mr = resample(M, N), U = resample(user, N), R = Mr.slice().reverse();
   const lu = pathLen(U), lm = pathLen(Mr);
-  const lenOk = lm < 90 ? lu < 380 : (lu > lm * .38 && lu < lm * 2.4 + 120);
-  if (f <= T && dist(U[0], Mr[0]) < T * 1.7 && dist(U[N - 1], Mr[N - 1]) < T * 1.7 && lenOk) return 'ok';
-  if (r <= T && lenOk && lm > 90) return 'reverse';
-  if (!lenOk && f <= T * 1.4) return lu < lm ? 'short' : 'long';
-  return 'wrong';
+  // posición: cuánto se separa el trazo de la línea guía
+  const near = U.reduce((s, p) => s + closestDist(p, Mr), 0) / N;
+  if (near > T) return 'wrong';
+  // longitud
+  if (lm > 120) {
+    if (lu < lm * .4 / lev) return 'short';
+    if (lu > lm * 2.3 * lev + 150) return 'long';
+  } else if (lu > 420 * lev) return 'long';
+  // dirección: extremos y forma, comparados en ambos sentidos
+  const ends = A => dist(U[0], A[0]) + dist(U[N - 1], A[N - 1]);
+  if (lm > 120 && ends(R) < ends(Mr) * .6 && ends(Mr) > T) return 'reverse';
+  if (dist(U[0], Mr[0]) > T * 1.25 || dist(U[N - 1], Mr[N - 1]) > T * 1.25) return 'wrong';
+  if (lm > 150 && lu > 60) {
+    const shape = avgDist(normShape(U), normShape(Mr));
+    if (shape > .75 * lev) return 'wrong';
+  }
+  // ¿se parece mucho más a otro trazo que aún falta? (trazos paralelos como 三)
+  const score = P => { const Q = resample(pairs(P), N); return U.reduce((s, p) => s + closestDist(p, Q), 0) / N + (dist(U[0], Q[0]) + dist(U[N - 1], Q[N - 1])) / 2; };
+  const mine = score(median);
+  if (others.some(o => score(o) < mine * .6)) return 'wrong';
+  return 'ok';
 }
 
 class Writer {
@@ -271,7 +300,7 @@ class Writer {
   }
   evaluate(u) {
     const s = this.st[this.i]; if (!s) return;
-    const verdict = judge(u, s.m);
+    const verdict = judge(u, s.m, this.st.slice(this.i + 1).map(x => x.m));
     if (verdict === 'ok') {
       this.clear();
       this.g.done.insertAdjacentHTML('beforeend', s.o.map(d => `<path d="${d}"/>`).join(''));
