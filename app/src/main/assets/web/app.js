@@ -530,7 +530,7 @@ views.practice = () => {
       <div class="track"><i style="width:${doneSteps / totalSteps * 100}%"></i></div><span>${s.i + 1}/${s.items.length}</span></header>
     <section class="prompt"><div class="step"><b>${STEP_NAMES[step]}</b></div>${prompt}${cells}</section>
     <div id="w"></div>
-    <p class="feedback" id="fb">${step === 'ver' ? 'Fíjate en el orden y la dirección' : step === 'trazar' ? `Sigue el punto rojo · ${nStrokes} ${nStrokes === 1 ? 'trazo' : 'trazos'}` : `Escríbelo sin guía · ${nStrokes} ${nStrokes === 1 ? 'trazo' : 'trazos'}`}</p>
+    <p class="feedback" id="fb">${step === 'ver' ? 'Fíjate en el orden y la dirección' : step === 'trazar' ? `Empieza en la marca roja · ${nStrokes} ${nStrokes === 1 ? 'trazo' : 'trazos'}` : `Escríbelo sin guía · ${nStrokes} ${nStrokes === 1 ? 'trazo' : 'trazos'}`}</p>
     <footer class="tools">
       ${writing ? `<button class="tool" data-act="hint"><span>${icon('hint')}</span>Pista</button>
         <button class="tool" data-act="reset"><span>${icon('erase')}</span>Borrar</button>`
