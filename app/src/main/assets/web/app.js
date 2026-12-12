@@ -33,6 +33,8 @@ const WORDS = {};
 D.vocab.forEach((t, ti) => t.w.forEach(w => { WORDS['w:' + w.w] = Object.assign({ theme: ti }, w); }));
 DECKS.words = Object.keys(WORDS);
 
+const ROM_NOTE = { 'ぢ': 'la de ち', 'づ': 'la de つ', 'ヂ': 'la de チ', 'ヅ': 'la de ツ', 'を': 'partícula', 'ヲ': 'partícula' };
+const isKey = c => !!(KANA[c] || KANJI[c]);
 const item = key => {
   if (WORDS[key]) { const w = WORDS[key]; return { type: 'word', key, text: w.w, w }; }
   if (KANJI[key]) return { type: 'kanji', key, text: key, k: KANJI[key] };
@@ -79,6 +81,7 @@ const ICON = {
   close: '<path d="M6 6l12 12M18 6L6 18"/>',
   gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
   sound: '<path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>',
+  check: '<path d="M5 12l5 5L20 7"/>',
   replay: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>',
   hint: '<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/>',
   erase: '<path d="M20 20H8l-5-5 10-10 8 8-6 6"/><path d="M6.5 11.5l6 6"/>',
@@ -216,7 +219,9 @@ class Writer {
     if (this.mode === 'trazar' && this.i < this.st.length) {
       const s = this.st[this.i];
       this.drawNums(false);
-      this.g.nums.insertAdjacentHTML('afterbegin', `<circle class="dot" cx="${s.m[0]}" cy="${s.m[1]}" r="26"/>`);
+      this.g.nums.insertAdjacentHTML('afterbegin', S.settings.nums
+        ? `<circle class="ring-cue" cx="${s.m[0]}" cy="${s.m[1]}" r="50"/>`
+        : `<circle class="dot" cx="${s.m[0]}" cy="${s.m[1]}" r="26"/>`);
     } else this.g.nums.innerHTML = '';
   }
   strokeAnim(k, group, cls, speedMul = 1) {
@@ -267,18 +272,19 @@ class Writer {
   clear() { this.cv.classList.remove('fade'); this.ctx.clearRect(0, 0, this.size, this.size); }
   bind() {
     const cv = this.cv;
-    let pts = null, last = null, w = 0;
+    let pts = null, last = null, w = 0, pid = null;
     const pos = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top, e.timeStamp]; };
     const ink = getComputedStyle(document.documentElement).getPropertyValue('--ink').trim() || '#1E1B18';
     cv.addEventListener('pointerdown', e => {
-      if (this.mode === 'ver' || this.done) return;
+      if (this.mode === 'ver' || this.done || pid !== null) return;
+      pid = e.pointerId;
       e.preventDefault(); cv.setPointerCapture(e.pointerId);
       clearTimeout(this.fadeT); this.clear();
       const p = pos(e); pts = [p]; last = p; w = this.size * .05;
       this.ctx.fillStyle = ink; this.ctx.beginPath(); this.ctx.arc(p[0], p[1], w / 2, 0, 7); this.ctx.fill();
     });
     cv.addEventListener('pointermove', e => {
-      if (!pts) return;
+      if (!pts || e.pointerId !== pid) return;
       const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
       for (const ev of (evs.length ? evs : [e])) {
         const p = pos(ev), d = dist(p, last);
@@ -291,12 +297,17 @@ class Writer {
         pts.push(p); last = p;
       }
     });
-    const end = () => {
-      if (!pts) return;
+    const end = e => {
+      if (!pts || e.pointerId !== pid) return;
+      pid = null;
       const u = pts.map(p => [p[0] / this.size * 1024, p[1] / this.size * 1024]); pts = null;
+      const s = this.st[this.i];
+      // un toque sin querer no cuenta como fallo si el trazo esperado es largo
+      if (s && pathLen(u) < 14 && pathLen(pairs(s.m)) > 150) { this.clear(); return; }
       this.evaluate(u);
     };
-    cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+    cv.addEventListener('pointerup', end);
+    cv.addEventListener('pointercancel', e => { if (e.pointerId === pid) { pid = null; pts = null; this.clear(); } });
   }
   evaluate(u) {
     const s = this.st[this.i]; if (!s) return;
@@ -337,11 +348,21 @@ const views = {};
 function route() {
   if (current) { current.destroy(); current = null; }
   const h = location.hash.slice(2) || 'home';
-  const [name, ...args] = h.split('/').map(decodeURIComponent);
+  let name, args;
+  try { [name, ...args] = h.split('/').map(decodeURIComponent); } catch (e) { name = 'home'; args = []; }
   (views[name] || views.home)(...args);
   window.scrollTo(0, 0);
 }
 const go = h => { location.hash = h; };
+const FLOWS = ['practice', 'result', 'quiz'];
+const inFlow = () => FLOWS.includes((location.hash.slice(2) || '').split('/')[0]);
+let flowPushed = false;
+function enterFlow(h) {
+  if (inFlow()) location.replace(h); else { flowPushed = true; go(h); }
+}
+function exitFlow(ret) {
+  if (flowPushed) { flowPushed = false; history.back(); } else location.replace(ret || '#/home');
+}
 const back = fallback => { if (history.length > 1) history.back(); else go(fallback || '#/home'); };
 function render(html) { app.innerHTML = `<div class="view">${html}</div>`; }
 const bar = (title, right = '') => `<div class="bar"><button class="icon-btn" data-back aria-label="Volver">${icon('back')}</button><h2>${title}</h2>${right}</div>`;
@@ -391,7 +412,7 @@ function deckActions(keys, quizKind) {
   const weak = keys.filter(learned).sort((a, b) => P(a).s - P(b).s).slice(0, 10);
   return {
     html: `<div class="dock">
-      <button class="btn primary" data-act="new" ${nw.length ? '' : 'disabled'}>Aprender ${Math.min(5, nw.length) || ''}</button>
+      <button class="btn primary" data-act="new" ${nw.length ? '' : 'disabled'}>${nw.length ? `Aprender ${Math.min(5, nw.length)}` : 'Todo visto'}</button>
       <button class="btn ghost" data-act="rev" ${due.length || weak.length ? '' : 'disabled'}>Repasar${due.length ? ' · ' + due.length : ''}</button>
       <button class="btn ghost" data-act="quiz">Reconocer</button></div>`,
     bind() {
@@ -405,6 +426,7 @@ const lvClass = k => { const s = P(k).s; return learned(k) ? 'lv' + Math.max(1, 
 const LEGEND = `<div class="legend"><span><i class="lv1"></i>Aprendiendo</span><span><i class="lv3"></i>Afianzando</span><span><i class="lv5"></i>Dominado</span></div>`;
 
 views.kana = (script = 'hiragana', tab = 'basic') => {
+  if (!D.kana[script] || !D.kana[script][tab]) return location.replace('#/home');
   const rows = D.kana[script][tab], keys = DECKS[`${script}.${tab}`];
   const tabs = [['basic', 'Básicos'], ['daku', 'Dakuten'], ['yoon', 'Combinados']];
   const act = deckActions(keys, 'kana');
@@ -418,6 +440,7 @@ views.kana = (script = 'hiragana', tab = 'basic') => {
 };
 
 views.kanji = (lv = 'N5') => {
+  if (!DECKS[lv] || !/^N[45]$/.test(lv)) return location.replace('#/home');
   const keys = DECKS[lv], act = deckActions(keys, 'kanji');
   render(`${bar('Kanji')}
     <div class="seg">${['N5', 'N4'].map(l => `<button class="${l === lv ? 'on' : ''}" data-replace="#/kanji/${l}">JLPT ${l} · ${DECKS[l].length}</button>`).join('')}</div>
@@ -440,7 +463,7 @@ views.words = () => {
 };
 
 views.char = (key, deckId) => {
-  const it = item(key); if (!it) return go('#/home');
+  const it = item(key); if (!it) return location.replace('#/home');
   const list = DECKS[deckId] || [key], idx = list.indexOf(key);
   const prev = list[idx - 1], next = list[idx + 1];
   const info = it.type === 'kanji'
@@ -453,11 +476,11 @@ views.char = (key, deckId) => {
     <div class="detail-info">${info}<div class="info full"><em>Tu progreso</em><b>${p.n ? `${p.n} ${p.n === 1 ? 'vez' : 'veces'} · nivel ${p.s}/5` : 'Sin practicar'}</b></div></div>
     <button class="btn primary wide" data-act="practice">Practicar</button>
     <div class="nav-row" style="margin-top:10px">
-      <button class="btn ghost" data-act="replay">${icon('replay').replace('<svg', '<svg width="18" height="18" style="stroke:currentColor;fill:none;stroke-width:2"')} Repetir</button>
+      <button class="btn ghost" data-act="replay">${icon('replay')} Repetir</button>
       ${prev ? `<button class="btn ghost" data-replace="#/char/${encodeURIComponent(prev)}/${deckId}">‹ ${glyphs(prev)}</button>` : ''}
       ${next ? `<button class="btn ghost" data-replace="#/char/${encodeURIComponent(next)}/${deckId}">${glyphs(next)} ›</button>` : ''}
     </div>`);
-  // composite (きゃ): animate each char side by side is overkill — animate sequentially
+  // combinados (きゃ): se animan los caracteres uno tras otro
   const host = app.querySelector('#w'); let ci = 0;
   const show = () => { current = new Writer(host, [...it.text][ci], { mode: 'ver', onPlayed: () => { if (it.text.length > 1) setTimeout(() => { if (current && !current.dead) { ci = (ci + 1) % it.text.length; current.destroy(); show(); } }, 700); } }); };
   show();
@@ -475,8 +498,8 @@ function startSession(keys, ret, forceFull) {
     return it;
   });
   if (!items.length) return;
-  session = { items, i: 0, step: 0, ci: 0, mist: 0, results: [], ret: ret || location.hash };
-  go('#/practice');
+  session = { items, i: 0, step: 0, ci: 0, mist: 0, results: [], ret: ret || (inFlow() ? (session || quiz || {}).ret : location.hash) || '#/home' };
+  enterFlow('#/practice');
 }
 
 const STEP_NAMES = { ver: 'Observa', trazar: 'Calca', memoria: 'De memoria' };
@@ -489,28 +512,32 @@ const FEED = {
 };
 
 views.practice = () => {
-  if (!session) return go('#/home');
-  const s = session, it = s.items[s.i], step = it.steps[s.step], chars = [...it.text];
+  if (!session) return location.replace('#/home');
+  const s = session, it = s.items[s.i], chars = [...it.text];
+  let step = it.steps[s.step];
+  // en palabras, los caracteres que aún no has aprendido se calcan en vez de escribirse de memoria
+  if (it.type === 'word' && step === 'memoria' && isKey(chars[s.ci]) && !learned(chars[s.ci])) step = 'trazar';
+  const nStrokes = (D.strokes[chars[s.ci]] || []).length;
   const totalSteps = s.items.reduce((a, x) => a + x.steps.length, 0);
   const doneSteps = s.items.slice(0, s.i).reduce((a, x) => a + x.steps.length, 0) + s.step;
   const writing = step !== 'ver';
   let prompt;
-  if (it.type === 'kana') prompt = `<div class="rom">${it.rom}</div>`;
+  if (it.type === 'kana') prompt = `<div class="rom">${it.rom}</div><div class="reads">${it.script}${[...it.text].map(c => ROM_NOTE[c] ? ` · ${ROM_NOTE[c]}` : '').join('')}</div>`;
   else if (it.type === 'kanji') prompt = `<div class="mean">${esc(it.k.m)}</div><div class="reads"><em>ON</em>${esc(it.k.on)}<em>KUN</em>${esc(it.k.kun)}</div>`;
   else prompt = `<div class="mean">${esc(it.w.m)}</div><div class="reads">${esc(it.w.ro)}${it.w.r !== it.w.w ? ` · ${esc(it.w.r)}` : ''}</div>`;
   const cells = chars.length > 1 ? `<div class="cells">${chars.map((c, i) => `<i class="${i === s.ci ? 'cur' : ''}">${i < s.ci ? glyph(c) : ''}</i>`).join('')}</div>` : '';
-  render(`<header class="pbar"><button class="icon-btn" data-act="quit" aria-label="Salir">${icon('close')}</button>
+  render(`<div class="pv"><header class="pbar"><button class="icon-btn" data-act="quit" aria-label="Salir">${icon('close')}</button>
       <div class="track"><i style="width:${doneSteps / totalSteps * 100}%"></i></div><span>${s.i + 1}/${s.items.length}</span></header>
     <section class="prompt"><div class="step"><b>${STEP_NAMES[step]}</b></div>${prompt}${cells}</section>
     <div id="w"></div>
-    <p class="feedback" id="fb">${step === 'ver' ? 'Fíjate en el orden y la dirección' : step === 'trazar' ? 'Sigue el punto rojo' : 'Escríbelo sin guía'}</p>
+    <p class="feedback" id="fb">${step === 'ver' ? 'Fíjate en el orden y la dirección' : step === 'trazar' ? `Sigue el punto rojo · ${nStrokes} ${nStrokes === 1 ? 'trazo' : 'trazos'}` : `Escríbelo sin guía · ${nStrokes} ${nStrokes === 1 ? 'trazo' : 'trazos'}`}</p>
     <footer class="tools">
       ${writing ? `<button class="tool" data-act="hint"><span>${icon('hint')}</span>Pista</button>
         <button class="tool" data-act="reset"><span>${icon('erase')}</span>Borrar</button>`
         : `<button class="tool" data-act="replay"><span>${icon('replay')}</span>Repetir</button>`}
       <button class="tool" data-act="say"><span>${icon('sound')}</span>Escuchar</button>
       ${writing ? '' : `<button class="btn primary" data-act="next" style="margin-left:6px">Ahora tú</button>`}
-    </footer>`);
+    </footer></div>`);
   const fb = app.querySelector('#fb');
   const writer = current = new Writer(app.querySelector('#w'), chars[s.ci], {
     mode: step,
@@ -523,7 +550,7 @@ views.practice = () => {
   });
   if (s.step === 0 && s.ci === 0) speak(sayFor(it));
   const on = (a, f) => { const b = app.querySelector(`[data-act=${a}]`); if (b) b.onclick = f; };
-  on('quit', () => { session = null; go(s.ret); });
+  on('quit', () => { session = null; exitFlow(s.ret); });
   on('hint', () => writer.hint(true));
   on('reset', () => { s.mist += writer.mistakes; writer.mistakes = 0; writer.reset(); });
   on('replay', () => { s.ci = 0; route(); });
@@ -546,12 +573,12 @@ function advance() {
 }
 
 views.result = () => {
-  if (!session) return go('#/home');
+  if (!session) return location.replace('#/home');
   const r = session.results, perfect = r.filter(x => x.m === 0).length;
   const acc = r.length ? Math.round(perfect / r.length * 100) : 100;
   const missed = r.filter(x => x.m > 2);
   const mark = acc >= 90 ? '優' : acc >= 60 ? '良' : '可';
-  const ret = session.ret === '#/practice' ? '#/home' : session.ret;
+  const ret = session.ret;
   render(`<section class="result"><div class="bigstamp">${glyph(mark)}</div>
     <h2>${acc >= 90 ? 'Trazo impecable' : acc >= 60 ? 'Buen trabajo' : 'Sigue practicando'}</h2>
     <p>${r.length} ${r.length === 1 ? 'elemento escrito' : 'elementos escritos'} de memoria</p>
@@ -561,7 +588,7 @@ views.result = () => {
       <button class="btn primary" data-act="done">Continuar</button></div></section>`);
   const keys = missed.map(x => x.key);
   app.querySelector('[data-act=again]')?.addEventListener('click', () => startSession(keys, ret));
-  app.querySelector('[data-act=done]').onclick = () => { session = null; location.replace(ret); };
+  app.querySelector('[data-act=done]').onclick = () => { session = null; exitFlow(ret); };
 };
 
 /* ---------- quiz de reconocimiento ---------- */
@@ -569,11 +596,11 @@ let quiz = null;
 function startQuiz(keys, kind) {
   const pool = keys.length >= 4 ? keys : ALL_KEYS().filter(k => KANA[k]);
   quiz = { qs: shuffle(pool).slice(0, 10), i: 0, ok: 0, kind, pool, wrong: [], ret: location.hash };
-  go('#/quiz');
+  enterFlow('#/quiz');
 }
 const answerOf = k => KANA[k] ? KANA[k].rom : KANJI[k].m.split(',')[0];
 views.quiz = () => {
-  if (!quiz) return go('#/home');
+  if (!quiz) return location.replace('#/home');
   const q = quiz, k = q.qs[q.i];
   if (!k) {
     const acc = Math.round(q.ok / q.qs.length * 100);
@@ -583,7 +610,7 @@ views.quiz = () => {
       <div class="col">${q.wrong.length ? `<button class="btn shu" data-act="write">Escribir los fallados</button>` : ''}
       <button class="btn primary" data-act="done">Continuar</button></div></section>`);
     app.querySelector('[data-act=write]')?.addEventListener('click', () => startSession(q.wrong, q.ret));
-    app.querySelector('[data-act=done]').onclick = () => { quiz = null; location.replace(q.ret); };
+    app.querySelector('[data-act=done]').onclick = () => { quiz = null; exitFlow(q.ret); };
     return;
   }
   const right = answerOf(k);
@@ -593,14 +620,15 @@ views.quiz = () => {
     <div class="step" style="display:flex;justify-content:center;margin:6px 0 12px"><b>¿Qué es?</b></div>
     <div class="qcard">${glyphs(k)}</div>
     <div class="opts">${opts.map(o => `<button class="opt" data-o="${esc(o)}">${esc(o)}</button>`).join('')}</div>`);
-  app.querySelector('[data-act=quit]').onclick = () => { quiz = null; go(q.ret); };
+  app.querySelector('[data-act=quit]').onclick = () => { quiz = null; exitFlow(q.ret); };
   app.querySelectorAll('.opt').forEach(b => b.onclick = () => {
     if (q.locked) return; q.locked = true;
+    const at = q.i;
     const good = b.dataset.o === right;
     if (good) q.ok++; else q.wrong.push(k);
     app.querySelectorAll('.opt').forEach(x => { if (x.dataset.o === right) x.classList.add('ok'); else if (x === b) x.classList.add('no'); });
     haptic(good ? 8 : 30); speak(KANA[k] ? k : kanjiSay(KANJI[k]));
-    setTimeout(() => { q.locked = false; q.i++; route(); }, good ? 650 : 1300);
+    setTimeout(() => { if (quiz !== q || q.i !== at || !location.hash.startsWith('#/quiz')) return; q.locked = false; q.i++; route(); }, good ? 650 : 1300);
   });
 };
 
@@ -627,11 +655,11 @@ views.settings = () => {
     if (k === 'theme') applyTheme(); location.replace('#/settings'); route();
   });
   app.querySelectorAll('[data-toggle]').forEach(b => b.onclick = () => { st[b.dataset.toggle] = !st[b.dataset.toggle]; save(); b.classList.toggle('on'); });
-  app.querySelector('[data-act=wipe]').onclick = () => {
-    if (b2.confirming) { S.prog = {}; S.days = {}; save(); go('#/home'); return; }
-    b2.confirming = true; app.querySelector('[data-act=wipe]').textContent = 'Pulsa otra vez para confirmar';
+  let confirming = false;
+  app.querySelector('[data-act=wipe]').onclick = e => {
+    if (confirming) { S.prog = {}; S.days = {}; save(); back(); return; }
+    confirming = true; e.currentTarget.textContent = 'Pulsa otra vez para confirmar';
   };
-  const b2 = {};
 };
 
 /* ---------- navegación ---------- */
